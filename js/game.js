@@ -586,11 +586,69 @@ B.forEach((b) => {
 });
 
 let flowDiscardHandled = false;
+let flowDropPreviewIndex = null;
+
+function clearFlowDropPreview() {
+  flowDropPreviewIndex = null;
+  const lane = $('flowLane');
+  if (!lane) return;
+  lane.classList.remove('is-drag-over');
+  lane.querySelectorAll('.flow-gap-slot').forEach((slot) => slot.remove());
+  lane.querySelectorAll('.flow-shift-down, .drop-before, .drop-after, .is-dragging').forEach((node) => {
+    node.classList.remove('flow-shift-down', 'drop-before', 'drop-after', 'is-dragging');
+  });
+}
+
+function getFlowInsertIndex(clientY) {
+  const lane = $('flowLane');
+  if (!lane) return flowSeq.length;
+  const blocks = [...lane.querySelectorAll('.flow-block[data-flow-index]')].filter(
+    (el) => !el.classList.contains('is-dragging')
+  );
+  for (let i = 0; i < blocks.length; i++) {
+    const rect = blocks[i].getBoundingClientRect();
+    if (clientY < rect.top + rect.height / 2) {
+      return Number(blocks[i].dataset.flowIndex);
+    }
+  }
+  return flowSeq.length;
+}
+
+function renderFlowDropPreview(clientY) {
+  const lane = $('flowLane');
+  if (!lane || run) return;
+  const blocks = [...lane.querySelectorAll('.flow-block[data-flow-index]')];
+  const insertAt = getFlowInsertIndex(clientY);
+  flowDropPreviewIndex = insertAt;
+
+  lane.classList.add('is-drag-over');
+  lane.querySelectorAll('.flow-gap-slot').forEach((slot) => slot.remove());
+
+  const slot = document.createElement('div');
+  slot.className = 'flow-gap-slot';
+  slot.setAttribute('aria-hidden', 'true');
+
+  let placed = false;
+  blocks.forEach((block) => {
+    const idx = Number(block.dataset.flowIndex);
+    const shouldShift = !block.classList.contains('is-dragging') && idx >= insertAt;
+    block.classList.toggle('flow-shift-down', shouldShift);
+    if (!placed && idx >= insertAt) {
+      lane.insertBefore(slot, block);
+      placed = true;
+    }
+  });
+
+  if (!placed) {
+    lane.append(slot);
+  }
+}
 
 $('flowLane').addEventListener('dragstart', (event) => {
   const block = event.target.closest('.flow-block[data-flow-index]');
   if (block) {
     flowDiscardHandled = false;
+    block.classList.add('is-dragging');
     flowPayload(event, block.dataset.flowId, 'lane', Number(block.dataset.flowIndex));
   }
 });
@@ -598,14 +656,14 @@ $('flowLane').addEventListener('dragstart', (event) => {
 $('flowLane').addEventListener('dragover', (event) => {
   event.preventDefault();
   event.dataTransfer.dropEffect = 'move';
-  $('flowLane').classList.add('is-drag-over');
-  $('flowLane').querySelectorAll('.drop-before, .drop-after').forEach((node) => node.classList.remove('drop-before', 'drop-after'));
-  const block = event.target.closest('.flow-block[data-flow-index]');
-  if (block) block.classList.add(event.clientY < block.getBoundingClientRect().top + block.offsetHeight / 2 ? 'drop-before' : 'drop-after');
+  if (run) return;
+  renderFlowDropPreview(event.clientY);
 });
 
 $('flowLane').addEventListener('dragleave', (event) => {
-  if (!event.currentTarget.contains(event.relatedTarget)) $('flowLane').classList.remove('is-drag-over');
+  if (!event.currentTarget.contains(event.relatedTarget)) {
+    clearFlowDropPreview();
+  }
 });
 
 $('freeflowEditor').addEventListener('dragover', (event) => {
@@ -641,10 +699,9 @@ $('freeflowEditor').addEventListener('drop', (event) => {
 });
 
 $('flowLane').addEventListener('drop', (event) => {
-  event.preventDefault();
   const lane = $('flowLane');
-  lane.classList.remove('is-drag-over');
-  lane.querySelectorAll('.drop-before, .drop-after').forEach((node) => node.classList.remove('drop-before', 'drop-after'));
+  const previewIndex = flowDropPreviewIndex;
+  clearFlowDropPreview();
   if (run) return;
 
   const id = event.dataTransfer.getData('text/plain');
@@ -652,12 +709,8 @@ $('flowLane').addEventListener('drop', (event) => {
   const oldIndex = origin === 'lane' ? Number(event.dataTransfer.getData('application/x-mangueblock-index')) : -1;
   if (!BI[id]) return;
 
-  const target = event.target.closest('.flow-block[data-flow-index]');
-  let insertAt = flowSeq.length;
-  if (target) {
-    const targetIndex = Number(target.dataset.flowIndex);
-    insertAt = targetIndex + (event.clientY >= target.getBoundingClientRect().top + target.offsetHeight / 2 ? 1 : 0);
-  }
+  let insertAt = previewIndex !== null ? previewIndex : getFlowInsertIndex(event.clientY);
+
   if (oldIndex >= 0) {
     flowSeq.splice(oldIndex, 1);
     if (oldIndex < insertAt) insertAt--;
@@ -678,8 +731,7 @@ $('flowLane').addEventListener('dragend', (event) => {
     if (outsideCanvas) removeFlowBlock(Number(block.dataset.flowIndex));
   }
   flowDiscardHandled = false;
-  $('flowLane').classList.remove('is-drag-over');
-  $('flowLane').querySelectorAll('.drop-before, .drop-after').forEach((node) => node.classList.remove('drop-before', 'drop-after'));
+  clearFlowDropPreview();
   $('freeflowEditor').classList.remove('is-discard-target');
   $('flowSidebar').classList.remove('is-discard-target');
   $('flowSidebarAction').textContent = 'Blocos';
