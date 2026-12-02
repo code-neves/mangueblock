@@ -1,18 +1,8 @@
 /* Leitura dos cartões: câmera ou foto -> cores -> sequência. */
-let wm = null;
-(async () => {
-    try {
-        const bin = Uint8Array.from(atob(WASM_B64), c => c.charCodeAt(0));
-        const {
-            instance
-        } = await WebAssembly.instantiate(bin);
-        wm = instance.exports;
-        if (B.length > 7) wm = null;
-        else new Int32Array(wm.m.buffer, 0, 7).set(B.map(b => b.h))
-    } catch (e) {
-        wm = null
-    }
-})();
+const wm = null;
+const PRIMARY_IDS = ['start', 'fwd', 'left', 'right', 'jump', 'end'];
+const ACT_LABEL = B.findIndex(b => b.id === 'act') + 1;
+
 const A = document.createElement('canvas'),
 ax = A.getContext('2d', {
     willReadFrequently: true
@@ -23,11 +13,6 @@ vx = view.getContext('2d');
 function labels(w, h) {
     const n = w * h,
     px = ax.getImageData(0, 0, w, h).data;
-    if (wm) {
-        new Uint8ClampedArray(wm.m.buffer, 1024, n * 4).set(px);
-        wm.classify(n, 22);
-        return new Uint8Array(wm.m.buffer, 1024 + n * 4, n)
-    }
     const L = new Uint8Array(n);
     for (let i = 0; i < n; i++) {
         const r = px[4 * i],
@@ -38,15 +23,18 @@ function labels(w, h) {
         if (mx < 46 || d * 10 < mx * 3) continue;
         let q = mx == r ? 60 * (g - b) / d : mx == g ? 120 + 60 * (b - r) / d : 240 + 60 * (r - g) / d;
         q = (q + 360) % 360;
-        let bd = 999;
+        let matchedLabel = 0,
+        bd = 999;
         B.forEach((k, j) => {
-            let x = Math.abs(q - k.h);
-            x = Math.min(x, 360 - x);
-            if (x < bd) {
-                bd = x;
-                if (x <= 22) L[i] = j + 1
+            if (!PRIMARY_IDS.includes(k.id)) return;
+            let dist = Math.abs(q - k.h);
+            dist = Math.min(dist, 360 - dist);
+            if (dist <= 22 && dist < bd) {
+                bd = dist;
+                matchedLabel = j + 1;
             }
-        })
+        });
+        L[i] = matchedLabel || (ACT_LABEL > 0 ? ACT_LABEL : 0);
     }
     return L
 }
@@ -178,8 +166,8 @@ function camOff() {
 $('cam').onclick = camOn;
 $('stop').onclick = camOff;
 $('use').onclick = () => {
-    setSeq(live);
-    pip();
+    if (typeof window.setSeq === 'function') window.setSeq(live);
+    if (typeof pip === 'function') pip();
     camOff();
     say(live.length + ' cartões lidos. Confira a sequência abaixo.')
 };
@@ -192,8 +180,8 @@ $('file').onchange = e => {
         $('scan').hidden = false;
         $('use').hidden = true;
         if (r.length) {
-            setSeq(r);
-            pip();
+            if (typeof window.setSeq === 'function') window.setSeq(r);
+            if (typeof pip === 'function') pip();
             say(r.length + ' cartões lidos. Confira a sequência abaixo.')
         } else say('Não encontrei cartões. Tente com mais luz e fundo claro.');
         URL.revokeObjectURL(im.src)
