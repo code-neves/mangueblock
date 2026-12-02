@@ -1076,3 +1076,20 @@ function leaveMission() {
 }
 
 if ($('back')) $('back').onclick = leaveMission;
+
+window.setSeq = function(list) {
+  if (!Array.isArray(list) || !list.length || run) return;
+  const inner = list.filter(id => id !== 'start' && id !== 'end' && BI[id]).slice(0, 30);
+
+  if (activeProgramMode === 'freeflow') {
+    flowSeq = ['start', ...inner, 'end'];
+    resetV();
+    refreshFlow();
+    return;
+  }
+
+  seq = inner;
+  clearFb();
+  resetV();
+  drawTray();
+};
