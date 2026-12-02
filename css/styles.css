@@ -224,7 +224,6 @@ dialog {
 }
 dialog::backdrop { background: rgba(85, 66, 54, 0.6); }
 
-}
 
 /* ===== Catálogo ===== */
 #catalog { display: flex; flex-direction: column; gap: 2rem; flex: 1; }
@@ -363,9 +362,32 @@ dialog::backdrop { background: rgba(85, 66, 54, 0.6); }
     min-height: 400px; display: flex; flex-direction: column;
     overflow-y: auto;
 }
-.flow-lane { display: flex; flex-direction: column; gap: 0.5rem; padding: 1.5rem; align-items: center; min-height: 100%; }
-.flow-block { width: 100%; max-width: 350px; justify-content: space-between; }
+.flow-lane {
+    display: flex; flex-direction: column; gap: 0.5rem; padding: 1.5rem 1.5rem 50px;
+    align-items: center; min-height: 100%;
+}
+.flow-lane.is-drag-over {
+    background-color: rgba(255, 255, 255, 0.25);
+    outline: 3px dashed var(--retro-brown);
+    outline-offset: -8px;
+}
+.flow-block {
+    position: relative;
+    width: 100%; max-width: 350px; justify-content: space-between;
+    transition: transform 150ms ease, box-shadow 0.1s, filter 0.1s, opacity 0.1s;
+}
+.flow-block.is-dragging { opacity: 0.45; }
+.flow-block.flow-shift-down { transform: translateY(6px); }
 .flow-block-label { display: flex; align-items: center; gap: 0.5rem; }
+
+.flow-gap-slot {
+    width: 100%;
+    max-width: 350px;
+    height: 48px;
+    background-color: rgba(255, 255, 255, 0.45);
+    border: 3px dashed var(--retro-brown);
+    pointer-events: none;
+}
 
 /* Palco (Mapa) */
 .scratch-right-stage {
